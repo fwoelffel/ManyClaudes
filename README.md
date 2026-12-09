@@ -10,7 +10,7 @@ Work and personal, client A and client B: one click, separate sign-ins, no loggi
 [![macOS 15+](https://img.shields.io/badge/macOS-15%2B-111?logo=apple&logoColor=white)](#download)
 [![Universal: Apple silicon and Intel](https://img.shields.io/badge/universal-Apple%20silicon%20%2B%20Intel-555)](#download)
 [![Dependencies: none](https://img.shields.io/badge/dependencies-none-2A9F94)](Package.swift)
-[![Network access: none](https://img.shields.io/badge/network%20access-none-7C83F7)](#privacy-and-safety)
+[![Network access: update check only](https://img.shields.io/badge/network%20access-update%20check%20only-7C83F7)](#privacy-and-safety)
 [![License: MIT](https://img.shields.io/badge/license-MIT-33365A)](LICENSE)
 
 [**Download**](../../releases/latest) · [Features](#features) · [How it works](#how-it-works) · [FAQ](#faq)
@@ -37,13 +37,13 @@ ManyClaudes gives each account its own space. Pick a profile and Claude opens on
 - **Your main account stays untouched.** The *Default* profile opens Claude on its regular data, exactly as before you installed this app.
 - **Launch from anywhere.** A URL scheme and command-line flag let Raycast, Alfred, Shortcuts or a Dock alias open a profile directly.
 - **Separate Claude Code config** *(experimental)*. Optionally give a profile its own `~/.claude` for the Code tab.
-- **Native and tiny.** SwiftUI, about 1,400 lines of code, no third-party dependencies.
+- **Native and tiny.** SwiftUI, about 1,700 lines of code, no third-party dependencies.
 
 ## Privacy and safety
 
 ManyClaudes is a launcher, nothing more. It is small enough to read in one sitting, and every release is built from this source by a public GitHub Actions workflow.
 
-- **No network access.** The app makes no requests: no telemetry, no analytics, no update checks.
+- **No network access, except an update check you ask for.** No telemetry, no analytics. The one request the app can make asks GitHub for the latest release: when you choose **Check for Updates…**, or once a day if you turn on **Check for updates automatically** in Settings (off by default). It sends nothing about you or your profiles.
 - **Never touches your credentials or conversations.** The only file it reads from Claude's data is `plan-usage-history.json`, the usage percentages Claude Desktop records itself.
 - **Doesn't modify Claude.** No patching, no injected code. It starts the Claude Desktop you already have, with a standard Electron option.
 - **Everything stays on your Mac**, in one folder you can inspect or delete (see [Storage](#storage)).
@@ -117,6 +117,7 @@ Your *Default* profile is Claude's own data and is not affected.
 | Add a profile | **Add Profile**, then choose a name, an emoji and a color |
 | Edit, reveal or delete | Right-click the profile |
 | Change settings | **ManyClaudes → Settings…** (<kbd>⌘,</kbd>) |
+| Look for a new version | **ManyClaudes → Check for Updates…**, also in the menu bar menu and in Settings |
 
 ### Menu bar
 
@@ -171,7 +172,7 @@ All instances share `~/.claude` (memory, skills, settings) by default. Turn on *
 <details>
 <summary><b>Is it safe to use with my real account?</b></summary>
 
-Yes. The app never reads or stores your credentials and makes no network requests. Each profile signs in through Claude Desktop itself, as usual. Your existing account stays in the *Default* profile, untouched.
+Yes. The app never reads or stores your credentials, and its only network request is the update check, when you ask for it. Each profile signs in through Claude Desktop itself, as usual. Your existing account stays in the *Default* profile, untouched.
 
 </details>
 

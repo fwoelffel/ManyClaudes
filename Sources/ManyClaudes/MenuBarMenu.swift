@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// The menu of the menu bar icon: every profile, a way back to the picker, settings and Quit.
+/// The menu of the menu bar icon: every profile, a way back to the picker, updates, settings and Quit.
 struct MenuBarMenu: View {
     @Environment(ProfileStore.self) private var store
     @Environment(\.openWindow) private var openWindow
@@ -30,6 +30,7 @@ struct MenuBarMenu: View {
             showPicker()
         }
         Divider()
+        CheckForUpdatesButton()
         Button("Settings…") {
             NSApp.activate()
             openSettings()
@@ -49,6 +50,22 @@ struct MenuBarMenu: View {
         let usage = UsageText.summary(store.planUsage[profile.id], now: now)
         guard store.isRunning(profile) else { return usage }
         return UsageText.running(since: store.runningSince(profile), now: now) + " · " + usage
+    }
+}
+
+/// "Check for Updates…", or the release a check found, to open its page.
+struct CheckForUpdatesButton: View {
+    private let updates = UpdateChecker.shared
+
+    var body: some View {
+        if let release = updates.available {
+            Button("Update to ManyClaudes \(release.version)…") { updates.announce(release) }
+        } else {
+            Button("Check for Updates…") {
+                Task { await updates.check(userInitiated: true) }
+            }
+            .disabled(updates.isChecking)
+        }
     }
 }
 

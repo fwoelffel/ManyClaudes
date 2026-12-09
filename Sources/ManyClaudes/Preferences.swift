@@ -7,6 +7,10 @@ enum Preferences {
     static let showMenuBarIcon = "showMenuBarIcon"
     static let hideDockIcon = "hideDockIcon"
     static let hideOthersOnSwitch = "hideOthersOnSwitch"
+    static let checkForUpdates = "checkForUpdates"
+    static let lastUpdateCheck = "lastUpdateCheck"
+    /// The release an automatic check last told the user about, so it does not repeat itself every day.
+    static let lastAnnouncedUpdate = "lastAnnouncedUpdate"
 
     static func registerDefaults() {
         UserDefaults.standard.register(defaults: [
@@ -14,6 +18,7 @@ enum Preferences {
             showMenuBarIcon: true,
             hideDockIcon: false,
             hideOthersOnSwitch: false,
+            checkForUpdates: false,
         ])
     }
 

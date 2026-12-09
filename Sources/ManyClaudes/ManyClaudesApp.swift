@@ -29,6 +29,9 @@ struct ManyClaudesApp: App {
         }
         .commands {
             CommandGroup(replacing: .newItem) {}
+            CommandGroup(after: .appInfo) {
+                CheckForUpdatesButton()
+            }
             CommandMenu("Profiles") {
                 ForEach(Array(store.profiles.prefix(9).enumerated()), id: \.element.id) { index, profile in
                     Button("\(profile.emoji) \(profile.name)") { store.open(profile) }
@@ -61,6 +64,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Also needed when run with `swift run`, outside an .app bundle.
         Preferences.applyActivationPolicy()
         if !Preferences.isMenuBarOnly { NSApp.activate() }
+        MainActor.assumeIsolated { UpdateChecker.shared.scheduleAutomaticChecks() }
 
         let arguments = CommandLine.arguments
         if let flag = arguments.firstIndex(of: "--profile"), arguments.indices.contains(flag + 1) {
