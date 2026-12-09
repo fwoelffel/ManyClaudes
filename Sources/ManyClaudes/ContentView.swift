@@ -185,6 +185,7 @@ private struct TileLayout<Circle: View, Caption: View>: View {
     let title: String
     let isFocused: Bool
     let isHovered: Bool
+    var isRunning = false
     @ViewBuilder let circle: Circle
     @ViewBuilder let caption: Caption
 
@@ -197,6 +198,17 @@ private struct TileLayout<Circle: View, Caption: View>: View {
                     SwiftUI.Circle()
                         .strokeBorder(Color.accentColor, lineWidth: 3)
                         .opacity(isFocused ? 1 : 0)
+                }
+                // Drawn over the focus ring, whose stroke its halo cuts, and scaled with the circle.
+                .overlay {
+                    if isRunning {
+                        Color.clear
+                            .overlay(alignment: .bottomTrailing) {
+                                RunningBadge().offset(x: -4, y: -4)
+                            }
+                            .padding(5)
+                            .scaleEffect(isHovered ? 1.04 : 1)
+                    }
                 }
             VStack(spacing: 3) {
                 Text(title)
@@ -238,13 +250,8 @@ private struct ProfileTile: View {
 
     private func tile(now: Date) -> some View {
         Button(action: open) {
-            TileLayout(title: profile.name, isFocused: isFocused, isHovered: isHovered) {
+            TileLayout(title: profile.name, isFocused: isFocused, isHovered: isHovered, isRunning: isRunning) {
                 ProfileAvatar(emoji: profile.emoji, color: profile.color, size: Self.avatarSize)
-                    .overlay(alignment: .bottomTrailing) {
-                        if isRunning {
-                            RunningBadge().offset(x: -4, y: -4)
-                        }
-                    }
             } caption: {
                 VStack(spacing: 2) {
                     if isRunning {
