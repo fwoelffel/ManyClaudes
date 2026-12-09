@@ -4,7 +4,6 @@ import SwiftUI
 /// The menu of the menu bar icon: every profile, a way back to the picker, updates, settings and Quit.
 struct MenuBarMenu: View {
     @Environment(ProfileStore.self) private var store
-    @Environment(\.openWindow) private var openWindow
     @Environment(\.openSettings) private var openSettings
 
     var body: some View {
@@ -24,10 +23,10 @@ struct MenuBarMenu: View {
             }
         }
         Divider()
-        Button("Show Picker") { showPicker() }
+        Button("Show Picker") { PickerWindow.requestShow() }
         Button("New Profile…") {
             store.newProfileRequested = true
-            showPicker()
+            PickerWindow.requestShow()
         }
         Divider()
         CheckForUpdatesButton()
@@ -38,11 +37,6 @@ struct MenuBarMenu: View {
         .keyboardShortcut(",")
         Button("Quit ManyClaudes") { NSApp.terminate(nil) }
             .keyboardShortcut("q")
-    }
-
-    private func showPicker() {
-        openWindow(id: PickerWindow.id)
-        NSApp.activate()
     }
 
     /// "Running · 2h 5m · 5h 42% · 7d 18%"
@@ -145,7 +139,8 @@ private enum MenuAvatar {
 }
 
 /// The menu bar icon. It stays on screen, unlike the menu's content, which SwiftUI builds only while the menu is open,
-/// so it is what opens the picker when the app is opened again (see `AppDelegate`): only a view can open a window.
+/// so it is what opens the picker, from the menu or when the app is opened again (see `AppDelegate`): only a view can
+/// open a window.
 struct MenuBarLabel: View {
     @Environment(\.openWindow) private var openWindow
 
@@ -153,7 +148,8 @@ struct MenuBarLabel: View {
         Image(nsImage: MenuBarIcon.image)
             .onReceive(NotificationCenter.default.publisher(for: PickerWindow.showRequest)) { _ in
                 openWindow(id: PickerWindow.id)
-                NSApp.activate()
+                // The window exists only once `openWindow` has returned to the run loop.
+                DispatchQueue.main.async { PickerWindow.bringToFront() }
             }
     }
 }

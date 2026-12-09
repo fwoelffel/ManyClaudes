@@ -57,6 +57,23 @@ struct ManyClaudesApp: App {
 enum PickerWindow {
     static let id = "main"
     static let showRequest = Notification.Name("ManyClaudes.showPicker")
+
+    /// Asks `MenuBarLabel` to open the picker, once the menu that asked has closed: the menu's own views are gone by
+    /// then, and the app activated while the menu still tracks loses the focus again when it closes.
+    static func requestShow() {
+        DispatchQueue.main.async {
+            NotificationCenter.default.post(name: showRequest, object: nil)
+        }
+    }
+
+    /// In front of every other app's windows, even when macOS declines to activate an app in the menu bar only.
+    @MainActor
+    static func bringToFront() {
+        NSApp.activate()
+        guard let window = NSApp.windows.first(where: { $0.identifier?.rawValue == id }) else { return }
+        window.makeKeyAndOrderFront(nil)
+        window.orderFrontRegardless()
+    }
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -86,7 +103,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Opening the app again (Dock, Finder, Spotlight) while no window shows brings the picker back. SwiftUI does
     /// not do it for a `Window` scene, and only a view can open one: the menu bar icon does, see `MenuBarLabel`.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        if !flag { NotificationCenter.default.post(name: PickerWindow.showRequest, object: nil) }
+        if !flag { PickerWindow.requestShow() }
         return true
     }
 
