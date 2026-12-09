@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><title>ManyClaudes — app icon</title>
+<defs><linearGradient id="tile" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#33365A"/><stop offset="1" stop-color="#15162B"/></linearGradient></defs>
+<rect x="100" y="100" width="824" height="824" rx="185" fill="url(#tile)"/>
+<g transform="translate(102.4 102.4) scale(3.2)">
+<path fill="#2A9F94" d="M118.09 44.59A66 66 0 0 1 211.41 137.91A84 84 0 0 0 118.09 44.59Z"/>
+<path fill="#7C83F7" fill-rule="evenodd" d="M128 56A72 72 0 1 1 128 200A72 72 0 1 1 128 56ZM121 100A7 7 0 0 1 135 100L135 115.88L148.75 107.94A7 7 0 0 1 155.75 120.06L142 128L155.75 135.94A7 7 0 0 1 148.75 148.06L135 140.12L135 156A7 7 0 0 1 121 156L121 140.12L107.25 148.06A7 7 0 0 1 100.25 135.94L114 128L100.25 120.06A7 7 0 0 1 107.25 107.94L121 115.88Z"/>
+</g>
+</svg>

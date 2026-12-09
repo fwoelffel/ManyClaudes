@@ -1,0 +1,57 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the app (universal, ad-hoc signed)
+        env:
+          # A tag v1.2.3 becomes version 1.2.3; other builds keep Info.plist's version.
+          VERSION: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
+        run: |
+          export VERSION="${VERSION#v}"
+          ./scripts/build-app.sh --universal --zip
+
+      - name: Upload the zipped app
+        uses: actions/upload-artifact@v4
+        with:
+          name: ManyClaudes
+          path: build/ManyClaudes.zip
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ManyClaudes
+
+      - name: Publish the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$TAG" ManyClaudes.zip \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "ManyClaudes $TAG" \
+            --generate-notes
