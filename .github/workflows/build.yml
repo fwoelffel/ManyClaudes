@@ -26,13 +26,15 @@ jobs:
           VERSION: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
         run: |
           export VERSION="${VERSION#v}"
-          ./scripts/build-app.sh --universal --zip
+          ./scripts/build-app.sh --universal --zip --dmg
 
-      - name: Upload the zipped app
+      - name: Upload the zip and the disk image
         uses: actions/upload-artifact@v4
         with:
           name: ManyClaudes
-          path: build/ManyClaudes.zip
+          path: |
+            build/ManyClaudes.dmg
+            build/ManyClaudes.zip
           if-no-files-found: error
 
   release:
@@ -51,7 +53,36 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
-          gh release create "$TAG" ManyClaudes.zip \
+          gh release create "$TAG" ManyClaudes.dmg ManyClaudes.zip \
             --repo "$GITHUB_REPOSITORY" \
             --title "ManyClaudes $TAG" \
             --generate-notes
+
+  edge:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: edge-release
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ManyClaudes
+
+      # One pre-release, "edge", moved to each new commit of main. It is never marked Latest,
+      # so releases/latest keeps pointing at the last vX.Y.Z.
+      - name: Replace the edge pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete edge --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes || true
+          gh release create edge ManyClaudes.dmg ManyClaudes.zip \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "ManyClaudes edge (${GITHUB_SHA::7})" \
+            --notes "Development build of \`main\` at $GITHUB_SHA. Not a stable release: for that, take the [latest release](https://github.com/$GITHUB_REPOSITORY/releases/latest)." \
+            --prerelease \
+            --latest=false

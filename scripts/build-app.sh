@@ -3,6 +3,7 @@
 #   --install    copy it to /Applications
 #   --universal  build for both Apple silicon and Intel (arm64 + x86_64)
 #   --zip        also write "build/ManyClaudes.zip", ready to download
+#   --dmg        also write "build/ManyClaudes.dmg": the app and an Applications shortcut to drag it onto
 # VERSION=1.2.3 sets the app's version (CFBundleShortVersionString).
 set -euo pipefail
 
@@ -12,15 +13,18 @@ APP_NAME="ManyClaudes"
 EXECUTABLE="ManyClaudes"
 APP="build/$APP_NAME.app"
 ZIP="build/ManyClaudes.zip"
+DMG="build/ManyClaudes.dmg"
 
 INSTALL=false
 ZIP_IT=false
+DMG_IT=false
 UNIVERSAL=false
 for arg in "$@"; do
   case "$arg" in
     --install) INSTALL=true ;;
     --universal) UNIVERSAL=true ;;
     --zip) ZIP_IT=true ;;
+    --dmg) DMG_IT=true ;;
     *) echo "Unknown option: $arg" >&2; exit 64 ;;
   esac
 done
@@ -57,6 +61,24 @@ if $ZIP_IT; then
   rm -f "$ZIP"
   ditto -c -k --keepParent "$APP" "$ZIP"
   echo "Zipped $ZIP"
+fi
+
+if $DMG_IT; then
+  rm -f "$DMG"
+  WORK="$(mktemp -d)"
+  trap 'hdiutil detach -quiet "$WORK/mnt" 2>/dev/null || true; rm -rf "$WORK"' EXIT
+  mkdir "$WORK/src"
+  ditto "$APP" "$WORK/src/$APP_NAME.app"
+  ln -s /Applications "$WORK/src/Applications"
+  cp Resources/AppIcon.icns "$WORK/src/.VolumeIcon.icns"
+
+  # Built writable first, to flag the volume as having a custom icon, then compressed read-only.
+  hdiutil create -quiet -volname "$APP_NAME" -srcfolder "$WORK/src" -fs HFS+ -format UDRW "$WORK/rw.dmg"
+  hdiutil attach -quiet -nobrowse -noautoopen -mountpoint "$WORK/mnt" "$WORK/rw.dmg"
+  SetFile -a C "$WORK/mnt"
+  hdiutil detach -quiet "$WORK/mnt"
+  hdiutil convert -quiet "$WORK/rw.dmg" -format UDZO -imagekey zlib-level=9 -o "$DMG"
+  echo "Packed $DMG"
 fi
 
 if $INSTALL; then

@@ -52,8 +52,8 @@ ManyClaudes is a launcher, nothing more. It is small enough to read in one sitti
 
 **Requirements:** macOS 14 or later and [Claude Desktop](https://claude.ai/download).
 
-1. Download `ManyClaudes.zip` from the [latest release](../../releases/latest). It is a universal app, for Apple silicon and Intel.
-2. Unzip it and move `ManyClaudes.app` to `/Applications`.
+1. Download [`ManyClaudes.dmg`](../../releases/latest/download/ManyClaudes.dmg) from the [latest release](../../releases/latest). It is a universal app, for Apple silicon and Intel.
+2. Open it and drag **ManyClaudes** onto the **Applications** folder next to it. A `ManyClaudes.zip` of the same app is attached too.
 3. The app is signed ad hoc, not notarized by Apple, so macOS blocks the first launch. Open it once, then go to **System Settings → Privacy & Security** and click **Open Anyway**. Or clear the quarantine flag:
 
    ```bash
@@ -62,7 +62,7 @@ ManyClaudes is a launcher, nothing more. It is small enough to read in one sitti
 
 Open **ManyClaudes**: a *Default* profile is ready. Add a profile, open it, and sign in once with the other account.
 
-Every build of `main` and of pull requests also leaves the same zip as a `ManyClaudes` artifact on its [Actions](../../actions) run.
+Want the newest changes before they are released? The [`edge` pre-release](../../releases/tag/edge) is rebuilt from every push to `main`. Pull request builds leave the same disk image and zip as a `ManyClaudes` artifact on their [Actions](../../actions) run.
 
 <details>
 <summary><b>Build from source instead</b></summary>
@@ -79,6 +79,7 @@ This builds `build/ManyClaudes.app`, signs it ad hoc, and copies it to `/Applica
 | --- | --- |
 | `--universal` | Builds for Apple silicon and Intel |
 | `--zip` | Also writes `build/ManyClaudes.zip` |
+| `--dmg` | Also writes `build/ManyClaudes.dmg`, to drag the app onto Applications |
 | `VERSION=1.2.3` | Sets the app's version |
 
 </details>
@@ -197,7 +198,7 @@ The app icon and its sources live in [`design/logo/`](design/logo/), with how to
 
 ### Releasing
 
-Push a tag `vX.Y.Z`: the **Build** workflow builds the app with version `X.Y.Z` and publishes a GitHub release with the zip attached.
+Push a tag `vX.Y.Z`: the **Build** workflow builds the app with version `X.Y.Z` and publishes a GitHub release with the disk image and the zip attached. Every push to `main` replaces the `edge` pre-release instead, which is never marked latest.
 
 ```bash
 git tag v0.2.0
