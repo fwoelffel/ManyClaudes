@@ -79,7 +79,7 @@ This builds `build/ManyClaudes.app`, signs it ad hoc, and copies it to `/Applica
 | --- | --- |
 | `--universal` | Builds for Apple silicon and Intel |
 | `--zip` | Also writes `build/ManyClaudes.zip` |
-| `--dmg` | Also writes `build/ManyClaudes.dmg`, to drag the app onto Applications |
+| `--dmg` | Also writes `build/ManyClaudes.dmg`, to drag the app onto Applications (needs `python3`: installs [dmgbuild](https://github.com/dmgbuild/dmgbuild) into `build/` on first use) |
 | `VERSION=1.2.3` | Sets the app's version |
 
 </details>
@@ -194,7 +194,7 @@ Set `MANYCLAUDES_HOME` to try the app without touching your real profiles:
 MANYCLAUDES_HOME=/tmp/profiles-test swift run
 ```
 
-The app icon and its sources live in [`design/logo/`](design/logo/), with how to regenerate them.
+The app icon and its sources live in [`design/logo/`](design/logo/), with how to regenerate them. The disk image background is drawn by [`design/dmg/generate.swift`](design/dmg/generate.swift): `swift design/dmg/generate.swift`.
 
 ### Releasing
 

@@ -19,3 +19,13 @@ updates:
         patterns: ["*"]
     commit-message:
       prefix: build
+
+  - package-ecosystem: pip
+    directory: /scripts/dmg
+    schedule:
+      interval: weekly
+    groups:
+      dmgbuild:
+        patterns: ["*"]
+    commit-message:
+      prefix: build

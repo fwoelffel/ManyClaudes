@@ -4,6 +4,7 @@
 #   --universal  build for both Apple silicon and Intel (arm64 + x86_64)
 #   --zip        also write "build/ManyClaudes.zip", ready to download
 #   --dmg        also write "build/ManyClaudes.dmg": the app and an Applications shortcut to drag it onto
+#                (needs python3: installs dmgbuild into build/ on first use)
 # VERSION=1.2.3 sets the app's version (CFBundleShortVersionString).
 set -euo pipefail
 
@@ -64,20 +65,14 @@ if $ZIP_IT; then
 fi
 
 if $DMG_IT; then
+  # dmgbuild writes the window layout itself; installed once into build/, pinned by requirements.txt.
+  VENV="build/dmgbuild-venv"
+  if [[ ! -x "$VENV/bin/dmgbuild" ]]; then
+    python3 -m venv "$VENV"
+    "$VENV/bin/pip" install --quiet --disable-pip-version-check -r scripts/dmg/requirements.txt
+  fi
   rm -f "$DMG"
-  WORK="$(mktemp -d)"
-  trap 'hdiutil detach -quiet "$WORK/mnt" 2>/dev/null || true; rm -rf "$WORK"' EXIT
-  mkdir "$WORK/src"
-  ditto "$APP" "$WORK/src/$APP_NAME.app"
-  ln -s /Applications "$WORK/src/Applications"
-  cp Resources/AppIcon.icns "$WORK/src/.VolumeIcon.icns"
-
-  # Built writable first, to flag the volume as having a custom icon, then compressed read-only.
-  hdiutil create -quiet -volname "$APP_NAME" -srcfolder "$WORK/src" -fs HFS+ -format UDRW "$WORK/rw.dmg"
-  hdiutil attach -quiet -nobrowse -noautoopen -mountpoint "$WORK/mnt" "$WORK/rw.dmg"
-  SetFile -a C "$WORK/mnt"
-  hdiutil detach -quiet "$WORK/mnt"
-  hdiutil convert -quiet "$WORK/rw.dmg" -format UDZO -imagekey zlib-level=9 -o "$DMG"
+  "$VENV/bin/dmgbuild" -s scripts/dmg/settings.py -D app="$APP" "$APP_NAME" "$DMG"
   echo "Packed $DMG"
 fi
 

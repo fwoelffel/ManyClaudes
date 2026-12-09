@@ -1,0 +1,4 @@
+# Lays out the disk image window (background, icon positions) without scripting Finder.
+dmgbuild==2.0.0
+ds_store==1.3.4
+mac_alias==2.2.4
