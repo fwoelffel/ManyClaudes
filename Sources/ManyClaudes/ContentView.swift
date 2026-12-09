@@ -2,8 +2,7 @@ import AppKit
 import SwiftUI
 
 struct ContentView: View {
-    @EnvironmentObject private var store: ProfileStore
-    @AppStorage(Settings.closeAfterLaunch) private var closeAfterLaunch = true
+    @Environment(ProfileStore.self) private var store
     /// Keyboard position in the grid: a profile index, or `profiles.count` for the Add tile.
     @State private var focusedIndex = 0
     @FocusState private var gridFocused: Bool
@@ -29,7 +28,10 @@ struct ContentView: View {
             }
             .padding(.bottom, 32)
 
-            grid
+            // Ticks every minute so running times, and a reading's expiry, stay current while the picker is open.
+            TimelineView(.everyMinute) { context in
+                grid(now: context.date)
+            }
 
             if let message = store.errorMessage {
                 Label(message, systemImage: "exclamationmark.triangle.fill")
@@ -37,22 +39,17 @@ struct ContentView: View {
                     .foregroundStyle(.red)
                     .padding(.top, 20)
             }
-
-            Toggle("Close this window after opening a profile", isOn: $closeAfterLaunch)
-                .toggleStyle(.checkbox)
-                .font(.callout)
-                .foregroundStyle(.secondary)
-                .padding(.top, 32)
         }
         .padding(.horizontal, 40)
         .padding(.top, 44)
-        .padding(.bottom, 24)
+        .padding(.bottom, 40)
         .fixedSize()
         .onAppear {
-            store.refreshRunning()
             store.refreshPlanUsage()
             gridFocused = true
+            startRequestedProfile()
         }
+        .onChange(of: store.newProfileRequested) { startRequestedProfile() }
         .sheet(item: $editing) { editing in
             ProfileEditor(profile: editing.profile, isNew: editing.isNew) { saved in
                 editing.isNew ? store.add(saved) : store.update(saved)
@@ -69,15 +66,16 @@ struct ContentView: View {
         }
     }
 
-    private var grid: some View {
+    private func grid(now: Date) -> some View {
         CenteredRows(columns: columnCount, spacing: 16, rowSpacing: 24) {
             ForEach(Array(store.profiles.enumerated()), id: \.element.id) { index, profile in
                 ProfileTile(
                     profile: profile,
                     shortcut: index < 9 ? index + 1 : nil,
-                    isRunning: store.running.contains(profile.id),
-                    runningSince: store.runningSince[profile.id],
+                    isRunning: store.isRunning(profile),
+                    runningSince: store.runningSince(profile),
                     planUsage: store.planUsage[profile.id],
+                    now: now,
                     isFocused: gridFocused && focusedIndex == index
                 ) {
                     focusedIndex = index
@@ -120,6 +118,13 @@ struct ContentView: View {
         return .handled
     }
 
+    /// Opens the editor for a profile asked for from the menu bar.
+    private func startRequestedProfile() {
+        guard store.newProfileRequested else { return }
+        store.newProfileRequested = false
+        if editing == nil { startNewProfile() }
+    }
+
     private func startNewProfile() {
         let profile = Profile(name: "", emoji: "🏠", color: store.nextColor, kind: .isolated)
         editing = Editing(profile: profile, isNew: true)
@@ -127,7 +132,7 @@ struct ContentView: View {
 
     @ViewBuilder
     private func menu(for profile: Profile) -> some View {
-        Button(store.running.contains(profile.id) ? "Show" : "Open") { store.open(profile) }
+        Button(store.isRunning(profile) ? "Show" : "Open") { store.open(profile) }
         Button("Edit…") { editing = Editing(profile: profile, isNew: false) }
         if !profile.isSystem {
             Button("Show Data Folder in Finder") {
@@ -237,18 +242,12 @@ private struct ProfileTile: View {
     let isRunning: Bool
     let runningSince: Date?
     let planUsage: PlanUsage?
+    let now: Date
     let isFocused: Bool
     let open: () -> Void
     @State private var isHovered = false
 
     var body: some View {
-        // Ticks every minute so the running time, and a reading's expiry, stay current while the picker is open.
-        TimelineView(.periodic(from: .now, by: 60)) { context in
-            tile(now: context.date)
-        }
-    }
-
-    private func tile(now: Date) -> some View {
         Button(action: open) {
             TileLayout(title: profile.name, isFocused: isFocused, isHovered: isHovered, isRunning: isRunning) {
                 ProfileAvatar(emoji: profile.emoji, color: profile.color, size: Self.avatarSize)
@@ -261,12 +260,13 @@ private struct ProfileTile: View {
                     }
                     if let planUsage, planUsage.hasLimits {
                         VStack(spacing: 3) {
-                            LimitMeter(label: "5h", percent: planUsage.currentSession(now: now))
-                            LimitMeter(label: "7d", percent: planUsage.currentWeekly(now: now))
+                            ForEach(PlanLimit.allCases, id: \.self) { limit in
+                                LimitMeter(label: limit.shortLabel, percent: planUsage.current(limit, now: now))
+                            }
                         }
                         .padding(.top, 5)
                     } else {
-                        Text("No usage data").foregroundStyle(.tertiary)
+                        Text(UsageText.noData).foregroundStyle(.tertiary)
                     }
                 }
                 .lineLimit(1)
@@ -280,16 +280,10 @@ private struct ProfileTile: View {
         )
         .accessibilityLabel(profile.name)
         .accessibilityValue(
-            [isRunning ? UsageText.running(since: runningSince, now: now) : nil, accessibleUsage(now: now)]
+            [isRunning ? UsageText.running(since: runningSince, now: now) : nil, UsageText.spoken(planUsage, now: now)]
                 .compactMap { $0 }.joined(separator: ", ")
         )
         .accessibilityHint(isRunning ? "Brings its window to the front" : "Opens Claude with this profile")
-    }
-
-    private func accessibleUsage(now: Date) -> String? {
-        guard let planUsage, planUsage.hasLimits else { return nil }
-        return "session limit \(UsageText.percent(planUsage.currentSession(now: now))) used, "
-            + "weekly limit \(UsageText.percent(planUsage.currentWeekly(now: now))) used"
     }
 }
 

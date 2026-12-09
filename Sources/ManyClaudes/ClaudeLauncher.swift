@@ -5,12 +5,6 @@ enum ClaudeLauncher {
     static let bundleIdentifier = "com.anthropic.claudefordesktop"
     private static let dataDirFlag = "--user-data-dir="
 
-    struct Instance {
-        let app: NSRunningApplication
-        /// Standardized `--user-data-dir` path, or `nil` for the regular data folder.
-        let dataDirectory: String?
-    }
-
     enum LaunchError: LocalizedError {
         case claudeNotInstalled
 
@@ -21,20 +15,48 @@ enum ClaudeLauncher {
         }
     }
 
-    static func runningInstances() -> [Instance] {
-        NSRunningApplication.runningApplications(withBundleIdentifier: bundleIdentifier).map { app in
+    /// What identifies a profile's instance: its standardized `--user-data-dir` path, or `nil` for the regular data
+    /// folder.
+    static func instanceKey(of profile: Profile) -> String? {
+        Paths.desktopData(of: profile)?.standardizedFileURL.path
+    }
+
+    /// Every running Claude instance, by `instanceKey`. Reads each process's command line, so call it sparingly.
+    static func runningInstances() -> [String?: NSRunningApplication] {
+        var instances: [String?: NSRunningApplication] = [:]
+        for app in NSRunningApplication.runningApplications(withBundleIdentifier: bundleIdentifier) {
             let flag = processArguments(of: app.processIdentifier)?.first { $0.hasPrefix(dataDirFlag) }
-            let path = flag.map { URL(fileURLWithPath: String($0.dropFirst(dataDirFlag.count))).standardizedFileURL.path }
-            return Instance(app: app, dataDirectory: path)
+            let key = flag.map { URL(fileURLWithPath: String($0.dropFirst(dataDirFlag.count))).standardizedFileURL.path }
+            if instances[key] == nil { instances[key] = app }
+        }
+        return instances
+    }
+
+    /// Hides every other Claude instance, including ones this app did not start, once `app` is in front. Hiding the
+    /// active app first would hand activation to whatever app is behind it, cancelling `app`'s pending activation.
+    /// Waits up to 3 s after `app` has finished launching (a fresh instance takes a few seconds), 20 s at most.
+    @MainActor
+    static func hideInstances(otherThan app: NSRunningApplication) async {
+        let start = Date.now
+        var deadline = start.addingTimeInterval(3)
+        while Date.now < deadline, !app.isActive, !app.isTerminated {
+            if !app.isFinishedLaunching {
+                deadline = min(Date.now.addingTimeInterval(3), start.addingTimeInterval(20))
+            }
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+        for other in NSRunningApplication.runningApplications(withBundleIdentifier: bundleIdentifier)
+        where other.processIdentifier != app.processIdentifier {
+            other.hide()
         }
     }
 
-    static func open(_ profile: Profile) async throws {
-        let dataDir = Paths.desktopData(of: profile)
-
-        if let instance = runningInstances().first(where: { $0.dataDirectory == dataDir?.standardizedFileURL.path }) {
-            instance.app.activate()
-            return
+    /// Brings the profile's instance to the front, or starts one, and returns it. `known` is the instance the caller
+    /// already knows of; without it, the running processes are checked, so a profile never starts twice.
+    static func open(_ profile: Profile, known: NSRunningApplication?) async throws -> NSRunningApplication {
+        if let instance = known.flatMap({ $0.isTerminated ? nil : $0 }) ?? runningInstances()[instanceKey(of: profile)] {
+            instance.activate()
+            return instance
         }
 
         guard let appURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleIdentifier) else {
@@ -43,7 +65,7 @@ enum ClaudeLauncher {
 
         let configuration = NSWorkspace.OpenConfiguration()
         configuration.activates = true
-        if let dataDir {
+        if let dataDir = Paths.desktopData(of: profile) {
             try FileManager.default.createDirectory(at: dataDir, withIntermediateDirectories: true)
             configuration.createsNewApplicationInstance = true
             configuration.arguments = [dataDirFlag + dataDir.path]
@@ -52,7 +74,7 @@ enum ClaudeLauncher {
             try FileManager.default.createDirectory(at: codeDir, withIntermediateDirectories: true)
             configuration.environment = ["CLAUDE_CONFIG_DIR": codeDir.path]
         }
-        try await NSWorkspace.shared.openApplication(at: appURL, configuration: configuration)
+        return try await NSWorkspace.shared.openApplication(at: appURL, configuration: configuration)
     }
 
     /// Reads a process's command line, which `NSRunningApplication` does not expose.

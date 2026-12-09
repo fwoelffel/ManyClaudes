@@ -7,7 +7,7 @@
 **Run several Claude Desktop accounts side by side on your Mac.**<br>
 Work and personal, client A and client B: one click, separate sign-ins, no logging out.
 
-[![macOS 14+](https://img.shields.io/badge/macOS-14%2B-111?logo=apple&logoColor=white)](#download)
+[![macOS 15+](https://img.shields.io/badge/macOS-15%2B-111?logo=apple&logoColor=white)](#download)
 [![Universal: Apple silicon and Intel](https://img.shields.io/badge/universal-Apple%20silicon%20%2B%20Intel-555)](#download)
 [![Dependencies: none](https://img.shields.io/badge/dependencies-none-2A9F94)](Package.swift)
 [![Network access: none](https://img.shields.io/badge/network%20access-none-7C83F7)](#privacy-and-safety)
@@ -32,11 +32,12 @@ ManyClaudes gives each account its own space. Pick a profile and Claude opens on
 - **True side-by-side accounts.** Every profile is a separate Claude Desktop instance with its own sign-in, settings and `claude_desktop_config.json`.
 - **Instant switching.** Click a profile or press <kbd>⌘1</kbd>…<kbd>⌘9</kbd>. A profile that is already open comes to the front instead of starting twice.
 - **Plan limits at a glance.** Each profile shows how much of its account's session (5 h) and weekly limits is used, so you know which account still has room before you open it.
+- **Always in reach.** A menu bar icon lists every profile with its usage, to open or switch in two clicks. Hide the Dock icon to keep ManyClaudes in the menu bar only, and start it at login.
 - **Recognisable at a glance.** Give each profile a name, an emoji and a color. Running profiles show a green dot and how long they have been open.
 - **Your main account stays untouched.** The *Default* profile opens Claude on its regular data, exactly as before you installed this app.
 - **Launch from anywhere.** A URL scheme and command-line flag let Raycast, Alfred, Shortcuts or a Dock alias open a profile directly.
 - **Separate Claude Code config** *(experimental)*. Optionally give a profile its own `~/.claude` for the Code tab.
-- **Native and tiny.** SwiftUI, about 1,000 lines of code, no third-party dependencies.
+- **Native and tiny.** SwiftUI, about 1,400 lines of code, no third-party dependencies.
 
 ## Privacy and safety
 
@@ -50,7 +51,7 @@ ManyClaudes is a launcher, nothing more. It is small enough to read in one sitti
 
 ## Download
 
-**Requirements:** macOS 14 or later and [Claude Desktop](https://claude.ai/download).
+**Requirements:** macOS 15 or later and [Claude Desktop](https://claude.ai/download).
 
 1. Download [`ManyClaudes.dmg`](../../releases/latest/download/ManyClaudes.dmg) from the [latest release](../../releases/latest). It is a universal app, for Apple silicon and Intel.
 2. Open it and drag **ManyClaudes** onto the **Applications** folder next to it. A `ManyClaudes.zip` of the same app is attached too.
@@ -115,7 +116,20 @@ Your *Default* profile is Claude's own data and is not affected.
 | See when the plan usage was read | Hover a profile |
 | Add a profile | **Add Profile**, then choose a name, an emoji and a color |
 | Edit, reveal or delete | Right-click the profile |
-| Use it as a one-shot picker | Turn on **Close this window after opening a profile** |
+| Change settings | **ManyClaudes → Settings…** (<kbd>⌘,</kbd>) |
+
+### Menu bar
+
+The ManyClaudes icon in the menu bar lists your profiles. Under each name: whether it is running, for how long, and its plan usage.
+
+| Action | How |
+| --- | --- |
+| Open or switch to a profile | Choose it |
+| Quit a running profile | Hold <kbd>⌥</kbd>: its item turns into **Quit** |
+| Hide the other Claude windows when switching | Turn on **Hide other profiles when switching** in Settings. Hold <kbd>⇧</kbd> while choosing a profile to do the opposite, once |
+| Open the picker | **Show Picker**, or open ManyClaudes again from the Dock, Finder or Spotlight |
+
+In Settings, **Hide Dock icon** keeps ManyClaudes in the menu bar only: it then starts without the picker, which suits **Open at login**. Closing the picker no longer quits the app while the menu bar icon shows. **Close the picker after opening a profile** turns the picker into a one-shot launcher; without the menu bar icon, it quits the app, as before.
 
 ### Plan limits
 

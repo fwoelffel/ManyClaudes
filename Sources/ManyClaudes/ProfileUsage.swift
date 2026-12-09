@@ -1,5 +1,41 @@
 import Foundation
 
+/// The two limits of a Claude plan.
+enum PlanLimit: CaseIterable {
+    /// Resets 5 hours after it starts.
+    case session
+    case weekly
+
+    var window: TimeInterval {
+        switch self {
+        case .session: 5 * 3600
+        case .weekly: 7 * 86400
+        }
+    }
+
+    /// "5h", "7d": the label of the picker's meters and of the menu's subtitle.
+    var shortLabel: String {
+        switch self {
+        case .session: "5h"
+        case .weekly: "7d"
+        }
+    }
+
+    var longLabel: String {
+        switch self {
+        case .session: "Session (5 h)"
+        case .weekly: "Weekly (7 days)"
+        }
+    }
+
+    var spokenLabel: String {
+        switch self {
+        case .session: "session limit"
+        case .weekly: "weekly limit"
+        }
+    }
+}
+
 /// The account's plan limits, as Claude Desktop last recorded them in `plan-usage-history.json` of the profile's
 /// data folder. Claude writes a sample only now and then, so the values can be hours old.
 struct PlanUsage: Equatable {
@@ -10,16 +46,16 @@ struct PlanUsage: Equatable {
     /// When Claude took the sample.
     var measuredAt: Date
 
-    static let sessionWindow: TimeInterval = 5 * 3600
-    static let weeklyWindow: TimeInterval = 7 * 86400
-
-    /// The session value, unless its 5-hour window has ended since the sample: then the current one is unknown.
-    func currentSession(now: Date = .now) -> Int? {
-        now.timeIntervalSince(measuredAt) < Self.sessionWindow ? session : nil
+    func value(_ limit: PlanLimit) -> Int? {
+        switch limit {
+        case .session: session
+        case .weekly: weekly
+        }
     }
 
-    func currentWeekly(now: Date = .now) -> Int? {
-        now.timeIntervalSince(measuredAt) < Self.weeklyWindow ? weekly : nil
+    /// The value, unless the limit's window has ended since the sample: then the current one is unknown.
+    func current(_ limit: PlanLimit, now: Date = .now) -> Int? {
+        now.timeIntervalSince(measuredAt) < limit.window ? value(limit) : nil
     }
 
     var hasLimits: Bool { session != nil || weekly != nil }
@@ -37,10 +73,14 @@ enum PlanUsageFile {
         var samples: [Sample]
     }
 
+    /// Where Claude records the samples, in a profile's data folder.
+    static func url(in folder: URL) -> URL {
+        folder.appendingPathComponent("plan-usage-history.json")
+    }
+
     /// The latest sample, which is for the account the profile is signed in to now. `nil` when Claude has not
     /// recorded one yet.
-    static func latest(in folder: URL) -> PlanUsage? {
-        let file = folder.appendingPathComponent("plan-usage-history.json")
+    static func latest(at file: URL) -> PlanUsage? {
         guard let data = try? Data(contentsOf: file),
               let history = try? JSONDecoder().decode(History.self, from: data),
               let sample = history.samples.max(by: { $0.t < $1.t })
@@ -86,17 +126,31 @@ enum UsageText {
         value.map { "\($0)%" } ?? "—"
     }
 
+    static let noData = "No usage data"
+
+    /// "5h 42% · 7d 18%", or "No usage data".
+    static func summary(_ usage: PlanUsage?, now: Date = .now) -> String {
+        guard let usage, usage.hasLimits else { return noData }
+        return PlanLimit.allCases.map { "\($0.shortLabel) \(percent(usage.current($0, now: now)))" }
+            .joined(separator: " · ")
+    }
+
+    /// "session limit 42% used, weekly limit 18% used", for VoiceOver.
+    static func spoken(_ usage: PlanUsage?, now: Date = .now) -> String? {
+        guard let usage, usage.hasLimits else { return nil }
+        return PlanLimit.allCases.map { "\($0.spokenLabel) \(percent(usage.current($0, now: now))) used" }
+            .joined(separator: ", ")
+    }
+
     static func details(_ usage: PlanUsage?, now: Date = .now) -> String {
         guard let usage else { return "No plan usage recorded by Claude yet." }
         guard usage.hasLimits else {
             return "Claude recorded no plan limits for this account (\(ago(usage.measuredAt, now: now)))."
         }
-        var lines = [
-            "Session (5 h): " + (usage.currentSession(now: now).map { "\($0)% used" }
-                ?? (usage.session == nil ? "—" : "not known, its window ended after the reading")),
-            "Weekly (7 days): " + (usage.currentWeekly(now: now).map { "\($0)% used" }
-                ?? (usage.weekly == nil ? "—" : "not known, its window ended after the reading")),
-        ]
+        var lines = PlanLimit.allCases.map { limit in
+            "\(limit.longLabel): " + (usage.current(limit, now: now).map { "\($0)% used" }
+                ?? (usage.value(limit) == nil ? "—" : "not known, its window ended after the reading"))
+        }
         lines.append("Read by Claude \(ago(usage.measuredAt, now: now)), "
             + usage.measuredAt.formatted(date: .abbreviated, time: .shortened) + ".")
         return lines.joined(separator: "\n")

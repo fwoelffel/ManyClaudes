@@ -23,6 +23,7 @@ struct ProfileAvatar: View {
     let emoji: String
     let color: ProfileColor
     let size: CGFloat
+    var shadow = true
 
     var body: some View {
         Circle()
@@ -32,7 +33,7 @@ struct ProfileAvatar: View {
                     .font(.system(size: size * 0.46))
             }
             .frame(width: size, height: size)
-            .shadow(color: .black.opacity(0.16), radius: size * 0.07, y: size * 0.04)
+            .shadow(color: .black.opacity(shadow ? 0.16 : 0), radius: size * 0.07, y: size * 0.04)
             .accessibilityHidden(true)
     }
 }

@@ -4,16 +4,29 @@ import SwiftUI
 @main
 struct ManyClaudesApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
-    @ObservedObject private var store = ProfileStore.shared
+    private let store = ProfileStore.shared
+    @AppStorage(Preferences.showMenuBarIcon) private var showMenuBarIcon = true
+    @AppStorage(Preferences.hideDockIcon) private var hideDockIcon = false
+
+    init() {
+        Preferences.registerDefaults()
+    }
 
     var body: some Scene {
-        Window("ManyClaudes", id: "main") {
+        Window("ManyClaudes", id: PickerWindow.id) {
             ContentView()
-                .environmentObject(store)
+                .environment(store)
         }
         .windowStyle(.hiddenTitleBar)
         .windowResizability(.contentSize)
         .defaultPosition(.center)
+        // In the menu bar only, the app starts quietly (at login, say); the icon opens the picker.
+        .defaultLaunchBehavior(Preferences.isMenuBarOnly ? .suppressed : .presented)
+        .onChange(of: showMenuBarIcon && hideDockIcon) {
+            Preferences.applyActivationPolicy()
+            // Leaving the Dock deactivates the app: keep the Settings window in front.
+            NSApp.activate()
+        }
         .commands {
             CommandGroup(replacing: .newItem) {}
             CommandMenu("Profiles") {
@@ -23,15 +36,31 @@ struct ManyClaudesApp: App {
                 }
             }
         }
+
+        MenuBarExtra(isInserted: $showMenuBarIcon) {
+            MenuBarMenu()
+                .environment(store)
+        } label: {
+            MenuBarLabel()
+        }
+        .menuBarExtraStyle(.menu)
+
+        Settings {
+            SettingsView()
+        }
     }
+}
+
+enum PickerWindow {
+    static let id = "main"
+    static let showRequest = Notification.Name("ManyClaudes.showPicker")
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
-        UserDefaults.standard.register(defaults: [Settings.closeAfterLaunch: true])
-        // Needed when run with `swift run`, outside an .app bundle.
-        NSApp.setActivationPolicy(.regular)
-        NSApp.activate()
+        // Also needed when run with `swift run`, outside an .app bundle.
+        Preferences.applyActivationPolicy()
+        if !Preferences.isMenuBarOnly { NSApp.activate() }
 
         let arguments = CommandLine.arguments
         if let flag = arguments.firstIndex(of: "--profile"), arguments.indices.contains(flag + 1) {
@@ -50,5 +79,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+    /// Opening the app again (Dock, Finder, Spotlight) while no window shows brings the picker back. SwiftUI does
+    /// not do it for a `Window` scene, and only a view can open one: the menu bar icon does, see `MenuBarLabel`.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if !flag { NotificationCenter.default.post(name: PickerWindow.showRequest, object: nil) }
+        return true
+    }
+
+    /// With the menu bar icon, the app keeps running once the picker is closed.
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        !Preferences.showsMenuBarIcon
+    }
 }
